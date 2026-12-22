@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>QA Release Gatekeeper · v1.4.0</title>
+    <link rel="stylesheet" href="/src/client/styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">CI/CD LEARNING LAB · QUALITY GATE</p>
+          <h1>QA Release Gatekeeper <span class="ver">v1.4.0</span></h1>
+        </div>
+        <div class="topbar-actions">
+          <span id="mode-badge" class="mode-badge" data-mode="api">CONNECTING…</span>
+          <button id="btn-reset" class="btn btn-ghost" type="button">Reset Demo</button>
+        </div>
+      </header>
+
+      <section id="gate-banner" class="gate-banner" data-verdict="NO-GO" aria-live="polite">
+        <div class="gate-left">
+          <span class="gate-label">RELEASE VERDICT</span>
+          <h2 id="gate-verdict" class="gate-verdict">NO-GO — BLOCKED</h2>
+        </div>
+        <ul id="gate-reasons" class="gate-reasons"></ul>
+      </section>
+
+      <section class="kpis" aria-label="Release quality metrics">
+        <article class="kpi">
+          <span class="kpi-label">Open P0 Blockers</span>
+          <strong id="kpi-p0" class="kpi-value kpi-p0">0</strong>
+        </article>
+        <article class="kpi">
+          <span class="kpi-label">Open Bugs</span>
+          <strong id="kpi-open" class="kpi-value">0</strong>
+        </article>
+        <article class="kpi">
+          <span class="kpi-label">Resolved</span>
+          <strong id="kpi-resolved" class="kpi-value kpi-go">0</strong>
+        </article>
+        <article class="kpi">
+          <span class="kpi-label">Health Score</span>
+          <strong id="kpi-score" class="kpi-value">0%</strong>
+        </article>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Report Bug</h2>
+          <span class="panel-hint">New open P0 bugs or 3+ open P1 bugs automatically block the release.</span>
+        </div>
+        <form id="bug-form" class="bug-form" novalidate>
+          <label class="field field-wide">
+            <span>Title</span>
+            <input
+              id="input-title"
+              name="title"
+              type="text"
+              placeholder="e.g. Payment retry fails on 503 response"
+              maxlength="120"
+              required
+            />
+          </label>
+          <label class="field">
+            <span>Component</span>
+            <input
+              id="input-component"
+              name="component"
+              type="text"
+              placeholder="e.g. Payments API"
+              maxlength="40"
+              required
+            />
+          </label>
+          <label class="field field-small">
+            <span>Severity</span>
+            <select id="input-severity" name="severity">
+              <option value="P0">P0 (Blocker)</option>
+              <option value="P1">P1 (High)</option>
+              <option value="P2">P2 (Normal)</option>
+            </select>
+          </label>
+          <button id="btn-submit" class="btn btn-primary" type="submit">Add Bug</button>
+        </form>
+        <p id="form-error" class="form-error" role="alert" hidden></p>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head panel-head-wrap">
+          <h2>Release Backlog</h2>
+          <div class="filter-bar" role="group" aria-label="Filter bugs">
+            <button class="filter-btn active" type="button" data-filter="all">All</button>
+            <button class="filter-btn" type="button" data-filter="open">Open</button>
+            <button class="filter-btn" type="button" data-filter="resolved">Resolved</button>
+            <button class="filter-btn" type="button" data-filter="P0">P0 Only</button>
+          </div>
+        </div>
+        <div id="bug-list" class="bug-list"></div>
+      </section>
+    </main>
+
+    <script type="module" src="/src/client/main.ts"></script>
+  </body>
+</html>

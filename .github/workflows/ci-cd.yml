@@ -1,0 +1,142 @@
+name: CI/CD Release Gate Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  stage-1-static-and-unit:
+    name: Stage 1 · Typecheck, Lint & Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: TypeScript typecheck
+        run: npm run typecheck
+      - name: ESLint (zero warnings)
+        run: npm run lint
+      - name: Vitest unit tests + coverage gate
+        run: npm run test:unit
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-coverage-report
+          path: coverage/
+          retention-days: 14
+
+  stage-2-api-integration:
+    name: Stage 2 · API Integration Tests
+    needs: stage-1-static-and-unit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run API integration suite
+        run: npm run test:api
+
+  stage-3-build-and-e2e:
+    name: Stage 3 · Full-Stack Build & Playwright E2E
+    needs: stage-2-api-integration
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build client & server
+        run: npm run build
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run Playwright E2E suite
+        run: npm run test:e2e
+      - name: Upload frontend bundle for deploy
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-client
+          path: dist/client/
+          retention-days: 7
+      - name: Upload Playwright HTML report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-html-report
+          path: playwright-report/
+          retention-days: 14
+      - name: Upload failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-failure-diagnostics
+          path: test-results/
+          retention-days: 14
+
+  stage-4-docker-verify:
+    name: Stage 4 · Docker Image Build & Healthcheck
+    needs: stage-3-build-and-e2e
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build production Docker image
+        run: docker build -t qa-release-tracker:ci .
+      - name: Smoke test container /api/health
+        run: |
+          docker run -d --name tracker-ci -p 3001:3001 qa-release-tracker:ci
+          for i in $(seq 1 15); do
+            if curl -sf http://127.0.0.1:3001/api/health; then
+              echo ""
+              echo "Container healthy!"
+              docker stop tracker-ci
+              docker rm tracker-ci
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs tracker-ci
+          docker stop tracker-ci
+          docker rm tracker-ci
+          exit 1
+
+  stage-5-deploy-pages:
+    name: Stage 5 · Deploy to GitHub Pages (CD)
+    needs: [stage-3-build-and-e2e, stage-4-docker-verify]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Download verified frontend artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: dist-client
+          path: dist/client
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/client
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
