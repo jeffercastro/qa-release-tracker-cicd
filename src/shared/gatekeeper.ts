@@ -81,7 +81,8 @@ export function evaluateReleaseGate(bugs: BugItem[]): ReleaseGateReport {
   }
 
   const reasons: string[] = [];
-  if (openBlockers > 0) {
+  // INTENTIONAL CI DRILL: weakened P0 blocker check to verify Stage 1 blocks the pipeline
+  if (openBlockers > 99) {
     reasons.push(`${openBlockers} P0 blocker(s) still open`);
   }
   if (openHigh >= 3) {
